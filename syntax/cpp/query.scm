@@ -18,10 +18,6 @@
     name: (identifier) @function))
 
 (function_declarator
-  declarator: (qualified_identifier
-    name: (identifier) @function))
-
-(function_declarator
   declarator: (field_identifier) @function)
 
 ; Types
@@ -38,10 +34,15 @@
 
 (this) @variable.builtin
 [
- (nullptr)
+ (null)
+ "nullptr"
  (false)
  (true)
 ] @constant
+
+; Modules
+(module_name
+  (identifier) @module)
 
 ; Keywords
 
@@ -83,10 +84,13 @@
  "try"
  "typename"
  "using"
- "virtual"
  "while"
  "concept"
  "requires"
+ "virtual"
+ "import"
+ "export"
+ "module"
 ] @keyword
 
 ; Strings
