@@ -135,7 +135,7 @@ $test = @(name, text, f)
 	status = Text(
 	vi = core.new(Object + @
 		$quit = @ ::done = true
-		$buffer = @(path, maps)
+		$buffer = @(path, maps, prefix)
 			text = Text(
 			path && text.replace(text.size(), 0, path
 			view = View(text

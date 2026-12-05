@@ -97,17 +97,18 @@ struct t_target : t_window
 
 	attr_t v_attribute_control = A_NORMAL;
 	attr_t v_attribute_folded = A_NORMAL;
-#ifdef NATA__CURSES__COUNTER
-	wchar_t v_prefix = L'\0';
-#endif
+	wchar_t v_prefix;
 
-	using t_window::t_window;
+	t_target(size_t a_x, size_t a_y, size_t a_width, size_t a_height, wchar_t a_prefix = L'\0') : t_window(a_x, a_y, a_width, a_height), v_prefix(a_prefix)
+	{
 #ifdef NATA__CURSES__COUNTER
+		v_prefix = L'0';
+#endif
+	}
 	size_t f_width() const
 	{
-		return t_window::f_width() - 1;
+		return t_window::f_width() - (v_prefix ? 1 : 0);
 	}
-#endif
 	std::tuple<size_t, size_t, size_t> f_size(wchar_t a_c, attr_t a_a) const
 	{
 		return {a_c < L'\x20' ? 2 : wcwidth(a_c), 1, 0};
@@ -128,12 +129,10 @@ struct t_target : t_window
 	{
 		return {3, 1, 0};
 	}
-#ifdef NATA__CURSES__COUNTER
 	void f_cursor(size_t a_x, size_t a_y)
 	{
-		t_window::f_cursor(a_x + 1, a_y);
+		t_window::f_cursor(a_x + (v_prefix ? 1 : 0), a_y);
 	}
-#endif
 	void f_attributes(attr_t a_control, attr_t a_folded)
 	{
 		v_attribute_control = a_control;
@@ -144,34 +143,31 @@ struct t_target : t_window
 struct t_graphics
 {
 	t_target& v_target;
-#ifdef NATA__CURSES__COUNTER
-	const wchar_t v_prefix;
-#endif
 	size_t v_x;
 	cchar_t v_c{A_NORMAL, L" "};
 	attr_t v_overlay;
 
-#ifdef NATA__CURSES__COUNTER
-	t_graphics(t_target& a_target) : v_target(a_target), v_prefix(L'0' + v_target.v_prefix)
-	{
-		v_target.v_prefix = (v_target.v_prefix + 1) % 10;
-#else
 	t_graphics(t_target& a_target) : v_target(a_target)
 	{
-#endif
 	}
 	~t_graphics()
 	{
 		wnoutrefresh(v_target.v_window);
+#ifdef NATA__CURSES__COUNTER
+		v_target.v_prefix = (v_target.v_prefix - L'0' + 1) % 10 + L'0';
+#endif
 	}
-	void f_move(size_t a_y)
+	void f_move(size_t a_y, bool a_head)
 	{
 		v_x = 0;
 		wmove(v_target.v_window, a_y, 0);
 #ifdef NATA__CURSES__COUNTER
-		cchar_t cc{v_target.v_attribute_control, v_prefix};
-		wadd_wch(v_target.v_window, &cc);
+		cchar_t cc{v_target.v_attribute_control, v_target.v_prefix};
+#else
+		if (!v_target.v_prefix) return;
+		cchar_t cc{v_target.v_attribute_control, a_head ? v_target.v_prefix : L' '};
 #endif
+		wadd_wch(v_target.v_window, &cc);
 	}
 	void f_attribute(attr_t a_value)
 	{
@@ -234,7 +230,7 @@ struct t_graphics
 	{
 		wmove(v_target.v_window, a_y, 0);
 #ifdef NATA__CURSES__COUNTER
-		cchar_t cc{v_target.v_attribute_control, v_prefix};
+		cchar_t cc{v_target.v_attribute_control, v_target.v_prefix};
 		wadd_wch(v_target.v_window, &cc);
 #endif
 		wclrtoeol(v_target.v_window);

@@ -211,7 +211,7 @@ public:
 				y += rd.v_y;
 			};
 			if (y + rd.v_y > dirty.f_index().v_i1) {
-				a_target.f_move(y);
+				a_target.f_move(y, rd.v_line > 0);
 				auto attribute = [&](const decltype(token->v_x)& a)
 				{
 					a_target.f_attribute(a);

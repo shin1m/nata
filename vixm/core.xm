@@ -203,13 +203,14 @@ $new = @(host, status, strip, path)
 		KeyMap(null
 		KeyMap(null
 	buffers = [
-	add_buffer = @(path)
-		buffer = host.buffer(path, maps
+	add_buffer = @(path, prefix = 0)
+		buffer = host.buffer(path, maps, prefix
 		buffers.push(buffer
 		buffer
 	remove_buffer = @(i)
 		x = buffers.remove(i
 		x === alternate && (:alternate = null
+		x === history_buffer && (:history_buffer = null
 		x.dispose(
 	switch_buffer = @(buffer) if buffer !== :buffer
 		:alternate = :buffer
@@ -257,19 +258,20 @@ $new = @(host, status, strip, path)
 	input = [
 	last_input = [
 	message = progress = ""
-	show_prompt = @(prompt, doing, done)
-		status.replace(0, -1, prompt
-		strip.position__(prompt.size(), false
+	show_prompt = @(prompt, history, doing, done)
 		current = :current
-		:current = strip
 		mode = :mode
-		:mode = mode_prompt
-		:mode.prompt = prompt
-		:mode.doing = doing
-		:mode.done = @(ok)
+		:mode = ModePrompt(prompt, history, doing, @(ok)
 			::current = current
 			::mode = mode
 			done(ok
+	history_push = @(history, entry)
+		for i = 0; i < history.size()
+			if history[i] == entry
+				history.remove(i
+			else
+				i = i + 1
+		history.push(entry
 	search_loop = @(p, step, wrap)
 		wrapped = false
 		for n = count > 0 ? count : 1
@@ -306,13 +308,14 @@ $new = @(host, status, strip, path)
 		match = (reverse ? search_backward : search_forward)(search_pattern, p
 		search_message(reverse, match
 		move_to(match[0].from
+	search_history = [
 	search = @(reverse)
 		p = view.position().text
 		pattern = ""
 		paint = @(selected) if match
 			m = match[0
 			selection.paint(m.from, m.count, selected
-		show_prompt(reverse ? "?" : "/"
+		show_prompt(reverse ? "?" : "/", search_history
 			@
 				:pattern = status.slice(1, -1
 				paint(false
@@ -414,7 +417,7 @@ $new = @(host, status, strip, path)
 			from = m[0].from + m[0].count
 			from > p || continue
 			view.position__(m[0].from, false
-			:search_pattern = "\\b" + text.slice(m[0].from, m[0].count) + "\\b"
+			history_push(search_history, :search_pattern = "\\b" + text.slice(m[0].from, m[0].count) + "\\b"
 			:search_reverse = reverse
 			return search_next[$](false
 	pair_pattern = new_pattern("[([{]|([}\\])])"
@@ -711,7 +714,7 @@ $new = @(host, status, strip, path)
 	command_marks_each = @(i, none, f)
 		match = command_marks_pattern.search(status, i, -1
 		match.size() > 0 || return none(
-		for ;;
+		while
 			m1 = match[1
 			m1.count > 0 || throw Throwable("invalid argument"
 			i0 = status.slice(m1.from, 1).code_at(0) - 0x61
@@ -920,6 +923,7 @@ $new = @(host, status, strip, path)
 			letter("z"): KeyMap(@ $finish(@ scroll_to_center(move_to_line
 	mode = mode_normal = do(Mode + @
 		command_pattern = new_pattern("^(\\w|!)+"
+		command_history = [
 		whitespace_pattern = new_pattern("\\s"
 		$map = KeyMap(null, map_motion_scroll, {
 			control("R"): KeyMap(@ $finish(@ times(@ buffer.redo(
@@ -932,7 +936,7 @@ $new = @(host, status, strip, path)
 				for ;; c = last.shift()
 					push(c
 					last.size() > 0 || break
-			letter(":"): KeyMap(@ show_prompt(":"
+			letter(":"): KeyMap(@ show_prompt(":", command_history
 				@
 				@(ok) !ok ? :$reset() : :$finish(@
 					match = command_pattern.search(status, 1, -1
@@ -1117,30 +1121,96 @@ $new = @(host, status, strip, path)
 			buffer.logs || begin(p
 			buffer.merge(p, 0, String.from_code(c
 			$from = input.size(
-	mode_prompt = do(Mode + @
+	ModePrompt = Mode + @
 		backspace = KeyMap(@
 			n = status.size(
-			if n > $prompt.size()
-				status.replace(n - 1, 1, ""
-				$doing(
-			else
-				$done(false
+			n > $prompt.size() || return $done(false
+			$at = $history.size(
+			$last = null
+			status.replace(n - 1, 1, ""
+			$doing(
+		commit = KeyMap(@
+			n = $prompt.size(
+			status.size() > n && history_push($history, status.slice(n, -1
+			$done(true
 		$map = KeyMap(null, {
+			control("F"): KeyMap(@
+				history_buffer && throw Throwable("invalid for command line"
+				i = buffers.size(
+				::history_buffer = add_buffer(null, $prompt.code_at(0
+				reject = @ :::message = "invalid for command line. :q to close."
+				normal = history_buffer.maps.NORMAL.map
+				normal[control("^")] = KeyMap(@ $finish(reject
+				text = history_buffer.text
+				close = @
+					l = text.line_at_text(view.head().text
+					switch_buffer(alternate
+					status.replace(0, -1, $prompt + text.slice(l.from, l.count - 1
+					remove_buffer(i
+				normal[control("C")] = KeyMap(@ :$finish(@
+					close[$](
+					::::current = strip
+					::::mode = $
+					$doing(
+				commit = KeyMap(@ :$finish(@
+					close[$](
+					n = $prompt.size(
+					status.size() > n && history_push($history, status.slice(n, -1
+					$doing(
+					$done(true
+				normal[control("M")] = commit
+				normal[host.KEY_ENTER] = commit
+				history_buffer.commands["edit"] = @(i) reject(
+				history_buffer.commands["e"] = history_buffer.commands["edit"
+				$history.each(@(x) text.replace(text.size(), 0, x + "\n"
+				text.replace(text.size(), 0, status.slice($prompt.size(), -1
+				::mode = mode_normal
+				switch_buffer(history_buffer
+				mode.reset(
+				::message = "press enter to commit. :q to close."
 			control("H"): backspace
-			control("M"): KeyMap(@ $done(true
+			control("M"): commit
+			control("N"): KeyMap(@ if $at < $history.size()
+				$at = $at + 1
+				n = $prompt.size(
+				if $at < $history.size()
+					status.replace(n, -1, $history[$at
+				else
+					status.replace(n, -1, $last
+					$last = null
+				$doing(
+			control("P"): KeyMap(@ if $at > 0
+				n = $prompt.size(
+				$at < $history.size() || ($last = status.slice(n, -1
+				$at = $at - 1
+				status.replace(n, -1, $history[$at
+				$doing(
 			control("V"): literal(@(c) $unknown(c
 			control("["): KeyMap(@
 				status.replace($prompt.size(), -1, ""
 				$doing(
 				$done(false
 			host.KEY_BACKSPACE: backspace
-			host.KEY_ENTER: KeyMap(@ $done(true
+			host.KEY_ENTER: commit
 		$name = 'prompt
 		$prompt
+		$history
+		$at
+		$last
 		$doing
 		$done
+		$__initialize = @(prompt, history, doing, done)
+			status.replace(0, -1, prompt
+			$prompt = prompt
+			$history = history
+			$at = history.size(
+			$doing = doing
+			$done = done
+			::current = strip
 		$prepare = @
 		$unknown = @(c)
+			$at = $history.size(
+			$last = null
 			status.replace(status.size(), 0, String.from_code(c
 			$doing(
 	(@(for_n)

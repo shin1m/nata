@@ -99,14 +99,14 @@ nata.main(@ nata_curses.main(@
 	else
 		read(text, path
 	size = nata_curses.size(
-	view = nata_curses.View(text, 0, 0, size[0], size[1] - 1
+	view = nata_curses.View(text, 0, 0, size[0], size[1] - 1, 0
 	view.attributes(
 		nata_curses.A_DIM | nata_curses.color_pair(1
 		nata_curses.A_DIM | nata_curses.color_pair(2
 	highlight = nata_curses.Overlay(view, nata_curses.color_pair(3
 	selection = nata_curses.Overlay(view, nata_curses.A_REVERSE
 	status = nata.Text(
-	strip = nata_curses.View(status, 0, size[1] - 1, size[0], 1
+	strip = nata_curses.View(status, 0, size[1] - 1, size[0], 1, 0
 	session = TextSession(text
 	log_position = @(p) session.log(@
 		view.position__(p, false

@@ -31,8 +31,8 @@ Text = nata.Text + @
 		$replaced.each(@(x) x(l0[0], l0[1], l1[0], l1[1], s
 
 View = nata_curses.View + @
-	$__initialize = @(text, x, y, width, height)
-		nata_curses.View.__initialize[$](text, x, y, width, height
+	$__initialize = @(text, x, y, width, height, prefix)
+		nata_curses.View.__initialize[$](text, x, y, width, height, prefix
 		$attributes(
 			nata_curses.A_DIM | nata_curses.color_pair(1
 			nata_curses.A_DIM | nata_curses.color_pair(2
@@ -65,7 +65,7 @@ Popup = Object + @
 	$view
 	$__initialize = @(x, y, width, height)
 		$text = nata.Text(
-		$view = View($text, x, y, width, height
+		$view = View($text, x, y, width, height, 0
 	$dispose = @
 		$view.dispose(
 		$text.dispose(
@@ -111,13 +111,13 @@ suisha.main(@ nata.main(@ nata_curses.main_with_resized(@(resized)
 	hooks = [
 	size = nata_curses.size(
 	status = nata.Text(
-	strip = View(status, 0, size[1] - 1, size[0], 1
+	strip = View(status, 0, size[1] - 1, size[0], 1, 0
 	mode = vi = core.new(Object + @
 		$quit = loop.exit
-		$buffer = @(path, maps)
+		$buffer = @(path, maps, prefix)
 			text = Text(
 			path && read(text, path
-			view = View(text, 0, 0, size[0], size[1] - 1
+			view = View(text, 0, 0, size[0], size[1] - 1, prefix
 			syntax = :syntax.new(text, path, view
 			buffer = Buffer(path, maps, text, view, syntax
 			if syntax

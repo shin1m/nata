@@ -31,7 +31,7 @@ struct t_view : t_proxy, T_target
 		return f_row(a_library, index);
 	}
 
-	t_view(t_text& a_text, size_t a_x, size_t a_y, size_t a_width, size_t a_height) : T_target(a_x, a_y, a_width, a_height), v_text(a_text), v_tokens(v_text), v_rows(v_tokens, *this), v_widget(v_rows)
+	t_view(t_text& a_text, size_t a_x, size_t a_y, size_t a_width, size_t a_height, wchar_t a_prefix) : T_target(a_x, a_y, a_width, a_height, a_prefix), v_text(a_text), v_tokens(v_text), v_rows(v_tokens, *this), v_widget(v_rows)
 	{
 		v_text.f_acquire();
 	}
@@ -264,7 +264,7 @@ struct t_type_of<xemmaix::nata::t_view<T_target>> : t_derivable<t_bears<xemmaix:
 	using t_type_of::t_base::t_base;
 	t_pvalue f_do_construct(t_pvalue* a_stack, size_t a_n)
 	{
-		return t_construct_with<t_object*(*)(t_type*, xemmaix::nata::t_text&, size_t&&, size_t&&, size_t&&, size_t&&), xemmaix::nata::t_proxy::f_new<t_view>>::f_do(this, a_stack, a_n);
+		return t_construct_with<t_object*(*)(t_type*, xemmaix::nata::t_text&, size_t&&, size_t&&, size_t&&, size_t&&, wchar_t&&), xemmaix::nata::t_proxy::f_new<t_view>>::f_do(this, a_stack, a_n);
 	}
 };
 
