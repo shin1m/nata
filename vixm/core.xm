@@ -7,6 +7,8 @@ control = utilities.control
 each_code = utilities.each_code
 join = utilities.join
 
+bind = @(x, f) f[x
+rebind = @(x, f) @(*xs) f[x](*xs
 min = @(x, y) x < y ? x : y
 
 Session = Object + @
@@ -330,13 +332,13 @@ $new = @(host, status, strip, path)
 					move_to(match[0].from
 				else
 					view.position__(p, false
-			@(ok) !ok ? :$reset() : (
+			bind($, @(ok) !ok ? $reset() : (
 				::search_reverse = reverse
-				pattern.size() > 0 || return search_next[:$](false
+				pattern.size() > 0 || return search_next[$](false
 				paint(false
 				::search_pattern = pattern
 				error && throw error
-				:$finish(@ search_message(reverse, match
+				$finish(@ search_message(reverse, match
 	find_letter = null
 	find_reverse = false
 	find_next = @(reverse)
@@ -633,6 +635,26 @@ $new = @(host, status, strip, path)
 			::message = t.__string(
 			mode.reset(
 			rewind(
+		$save = @
+			count = :count
+			::count = 0
+			input = :input
+			::input = [
+			map = :map
+			fallback = :fallback
+			partial = :partial
+			pending = :pending
+			rewind = :rewind
+			mode = :mode
+			@
+				:::count = count
+				:::input = input
+				::map = map
+				::fallback = fallback
+				::partial = partial
+				::pending = pending
+				::rewind = rewind
+				:::mode = mode
 	map = @(for_, lhs, rhs, noremap = false)
 		# TODO: detect recursing.
 		action = @
@@ -938,7 +960,7 @@ $new = @(host, status, strip, path)
 					last.size() > 0 || break
 			letter(":"): KeyMap(@ show_prompt(":", command_history
 				@
-				@(ok) !ok ? :$reset() : :$finish(@
+				bind($, @(ok) !ok ? $reset() : $finish(@
 					match = command_pattern.search(status, 1, -1
 					match.size() > 0 || throw Throwable("invalid command"
 					m = match[0]
@@ -951,7 +973,7 @@ $new = @(host, status, strip, path)
 						command = builtin_commands[name]
 					else
 						throw Throwable("no command: " + name
-					command[::$](m.from + m.count
+					command[$](m.from + m.count
 			letter("A"): KeyMap(@
 				view.target__(-1
 				insert(
@@ -1065,22 +1087,22 @@ $new = @(host, status, strip, path)
 			::count = 0
 			start = input.size(
 			p0 = view.position().text
-			$post = @
+			$post = bind($, @
 				:::count = 0
-				:$post = @ ::::count = 0
-				repeat(:$count, start
-				:$post = :$reset
+				$post = @ ::::count = 0
+				repeat($count, start
+				$post = $reset
 				p1 = view.position().text
 				begin(p0
 				if p1 < p0
 					p = p0
 					:p0 = p1
 					p1 = p
-				if :$line
+				if $line
 					:p0 = text.line_at_text(p0).from
 					l1 = text.line_at_text(p1
 					p1 = l1.from + l1.count
-				f(p0, p1, :$line
+				f(p0, p1, $line
 			$map = KeyMap(null, map_motion, map
 		$prepare = mode_normal.prepare
 		$reset = @
@@ -1122,9 +1144,15 @@ $new = @(host, status, strip, path)
 			buffer.merge(p, 0, String.from_code(c
 			$from = input.size(
 	ModePrompt = Mode + @
+		done = @(ok)
+			if ok
+				each_code(status.slice($prompt.size(), -1), $input.push
+				$input.push(0xd
+			::input = $input
+			$done(ok
 		backspace = KeyMap(@
 			n = status.size(
-			n > $prompt.size() || return $done(false
+			n > $prompt.size() || return done[$](false
 			$at = $history.size(
 			$last = null
 			status.replace(n - 1, 1, ""
@@ -1132,10 +1160,11 @@ $new = @(host, status, strip, path)
 		commit = KeyMap(@
 			n = $prompt.size(
 			status.size() > n && history_push($history, status.slice(n, -1
-			$done(true
+			done[$](true
 		$map = KeyMap(null, {
 			control("F"): KeyMap(@
 				history_buffer && throw Throwable("invalid for command line"
+				restore = Mode.save(
 				i = buffers.size(
 				::history_buffer = add_buffer(null, $prompt.code_at(0
 				reject = @ :::message = "invalid for command line. :q to close."
@@ -1147,17 +1176,17 @@ $new = @(host, status, strip, path)
 					switch_buffer(alternate
 					status.replace(0, -1, $prompt + text.slice(l.from, l.count - 1
 					remove_buffer(i
-				normal[control("C")] = KeyMap(@ :$finish(@
+					restore(
+				normal[control("C")] = KeyMap(rebind($, @
 					close[$](
 					::::current = strip
-					::::mode = $
 					$doing(
-				commit = KeyMap(@ :$finish(@
+				commit = KeyMap(rebind($, @
 					close[$](
 					n = $prompt.size(
 					status.size() > n && history_push($history, status.slice(n, -1
 					$doing(
-					$done(true
+					done[$](true
 				normal[control("M")] = commit
 				normal[host.KEY_ENTER] = commit
 				history_buffer.commands["edit"] = @(i) reject(
@@ -1189,7 +1218,7 @@ $new = @(host, status, strip, path)
 			control("["): KeyMap(@
 				status.replace($prompt.size(), -1, ""
 				$doing(
-				$done(false
+				done[$](false
 			host.KEY_BACKSPACE: backspace
 			host.KEY_ENTER: commit
 		$name = 'prompt
@@ -1199,6 +1228,7 @@ $new = @(host, status, strip, path)
 		$last
 		$doing
 		$done
+		$input
 		$__initialize = @(prompt, history, doing, done)
 			status.replace(0, -1, prompt
 			$prompt = prompt
@@ -1206,6 +1236,8 @@ $new = @(host, status, strip, path)
 			$at = history.size(
 			$doing = doing
 			$done = done
+			$input = input
+			::input = [
 			::current = strip
 		$prepare = @
 		$unknown = @(c)
